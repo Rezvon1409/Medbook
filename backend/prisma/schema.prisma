@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  name         String
+  phone        String?
+  role         String   @default("PATIENT")
+  avatarUrl    String?  @map("avatar_url")
+  language     String   @default("RU")
+  darkMode     Boolean  @default(false) @map("dark_mode")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  doctor              Doctor?
+  patientAppointments Appointment[]  @relation("PatientAppointments")
+  refreshTokens       RefreshToken[]
+
+  @@map("users")
+}
+
+model Doctor {
+  id              String   @id @default(uuid())
+  userId          String   @unique @map("user_id")
+  specialisation  String
+  rating          Float    @default(0.0)
+  experienceYears Int      @map("experience_years")
+  consultationFee Float    @map("consultation_fee")
+  hospitalId      String?  @map("hospital_id")
+  photoUrl        String?  @map("photo_url")
+  bio             String?
+  isVerified      Boolean  @default(false) @map("is_verified")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital     Hospital?     @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  appointments Appointment[]
+  slots        DoctorSlot[]
+
+  @@map("doctors")
+}
+
+model Hospital {
+  id           String   @id @default(uuid())
+  name         String
+  address      String
+  city         String
+  lat          Float?
+  lng          Float?
+  rating       Float    @default(0.0)
+  departments  String   // Comma-separated list for SQLite compatibility
+  workingHours String?  @map("working_hours") // JSON string for SQLite
+  services     String   // Comma-separated list for SQLite compatibility
+  photoUrl     String?  @map("photo_url")
+  phone        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  doctors      Doctor[]
+  appointments Appointment[]
+
+  @@map("hospitals")
+}
+
+model DoctorSlot {
+  id        String   @id @default(uuid())
+  doctorId  String   @map("doctor_id")
+  startTime DateTime @map("start_time")
+  endTime   DateTime @map("end_time")
+  isBooked  Boolean  @default(false) @map("is_booked")
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, startTime])
+  @@map("doctor_slots")
+}
+
+model Appointment {
+  id            String   @id @default(uuid())
+  patientId     String   @map("patient_id")
+  doctorId      String   @map("doctor_id")
+  hospitalId    String?  @map("hospital_id")
+  slotDatetime  DateTime @map("slot_datetime")
+  status        String   @default("PENDING")
+  notes         String?
+  paymentStatus String   @default("UNPAID") @map("payment_status")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  patient  User      @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor   Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  hospital Hospital? @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+
+  @@map("appointments")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
